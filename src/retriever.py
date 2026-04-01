@@ -1,0 +1,64 @@
+from injection import index_channel
+from fetch_channel import get_embeddings
+from langchain_qdrant import QdrantVectorStore
+from openai import OpenAI
+import os
+
+channel_link = input("Channel link > ")
+user_query = input("Question > ")
+client = OpenAI(
+    api_key=os.getenv('GEMINI_KEY'),
+    base_url=os.getenv('GEMINI_BASE_URL')
+)
+
+def query_channel(question: str):
+    index_channel(channel_url=channel_link)
+
+    q_embedding = get_embeddings(question)
+    
+    vector_store = QdrantVectorStore.from_existing_collection(
+        url="http://localhost:6333",
+        collection_name="youtube channel",
+        embedding=q_embedding,
+    )
+    
+    results = vector_store.similarity_search(query=question)
+
+    context = "\n\n".join([
+        f"[Video: https://youtube.com/watch?v={doc.metadata['video_id']}]\n{doc.page_content}"
+        for doc in results
+    ])
+
+    sources = list({
+        f"https://youtube.com/watch?v={doc.metadata['video_id']}"
+        for doc in results
+    })
+
+    SYSTEM_PROMPT = f"""
+        Answer the question using ONLY the YouTube transcript context below.
+        Include which video(s) the information came from.
+        If the answer is not found in the context, say "I don't know based on the available transcripts."
+
+        Context:
+        {context}
+
+        Sources:
+        {chr(10).join(sources)}
+        
+        Question: {question}
+        Answer: 
+    """
+    
+    response = client.chat.completions.create(
+        model="gemini-3-flash-preview",
+        messages=[
+            {'role': 'system', 'content': SYSTEM_PROMPT.format(context=context)},
+            {'role': 'user', 'content': question}
+        ]
+    )
+    
+    return {
+        'answer': response.choices[0].message.content,
+        'sources': sources
+    }
+    
