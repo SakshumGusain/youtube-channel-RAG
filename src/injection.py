@@ -1,6 +1,7 @@
 from langchain_qdrant import QdrantVectorStore
 from langchain_core.documents import Document
 from fetch_channel import get_channel_video_ids, get_embeddings, get_transcript, chunk_text
+from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
 
 
 def index_channel(channel_url: str):
@@ -9,6 +10,7 @@ def index_channel(channel_url: str):
     video_ids = get_channel_video_ids(channel_url)
 
     indexed = 0
+    all_documents = []
     for video_id in video_ids:
         transcript = get_transcript(video_id)
         if not transcript:
@@ -27,15 +29,16 @@ def index_channel(channel_url: str):
             )
             for i, chunk in enumerate(chunks)
         ]
-        embeddings = get_embeddings(chunks)
-            
-        vector_store = QdrantVectorStore.from_documents(
-            documents=documents,
-            embedding=embeddings,
-            url="http://localhost:6333",
-            collection_name="youtube channel"
-        )
+        all_documents.extend(documents)
+        print(f"Indexed {indexed} videos.")
         indexed += 1
-
-    print(f"Indexed {indexed} videos.")
+    
+    embedding_model = FastEmbedEmbeddings()
+            
+    vector_store = QdrantVectorStore.from_documents(
+        documents=all_documents,
+        embedding=embedding_model,
+        url="http://localhost:6333",
+        collection_name="youtube channel"
+    )
             

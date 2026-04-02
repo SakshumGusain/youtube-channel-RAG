@@ -1,25 +1,30 @@
 from injection import index_channel
 from fetch_channel import get_embeddings
 from langchain_qdrant import QdrantVectorStore
+from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
 from openai import OpenAI
 import os
+from dotenv import load_dotenv
 
-channel_link = input("Channel link > ")
-user_query = input("Question > ")
+load_dotenv()
+
+# channel_link = input("Channel link > ")
+# user_query = input("Question > ")
 client = OpenAI(
     api_key=os.getenv('GEMINI_KEY'),
     base_url=os.getenv('GEMINI_BASE_URL')
 )
 
-def query_channel(question: str):
-    index_channel(channel_url=channel_link)
 
-    q_embedding = get_embeddings(question)
+
+def query_channel(question: str, channel_link: str):
+    index_channel(channel_url=channel_link)
+    embedding_model = FastEmbedEmbeddings()
     
     vector_store = QdrantVectorStore.from_existing_collection(
         url="http://localhost:6333",
         collection_name="youtube channel",
-        embedding=q_embedding,
+        embedding=embedding_model,
     )
     
     results = vector_store.similarity_search(query=question)

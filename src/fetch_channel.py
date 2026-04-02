@@ -10,7 +10,7 @@ def get_channel_video_ids(channel_url: str) -> List[str]:
     ydl_opts = {
         'extract_flat': True,
         'quiet': True,
-        'playlistend': 100
+        'playlistend': 25
     }
     
     with YoutubeDL(ydl_opts) as ydl:
@@ -21,10 +21,16 @@ def get_transcript(video_id: str) -> str:
     """Fetch transcript for a single video"""
     try:
         ytt_api = YouTubeTranscriptApi()
-        transcript = ytt_api.fetch(video_id=video_id, languages=['en']).to_raw_data()
-        return " ".join([chunk.get('text') for chunk in transcript])
-    except Exception:
-        return None # skipping video with no transcription
+        transcript_list = ytt_api.list(video_id)
+        transcript = transcript_list.find_transcript(['en']).fetch()
+        return " ".join([chunk.get('text') for chunk in transcript.to_raw_data()])
+    except Exception as e:
+        try:
+            transcript = transcript_list.find_generated_transcript(['en']).fetch()
+            return " ".join([chunk.get('text') for chunk in transcript.to_raw_data()])
+        except Exception as e:
+            print(f"Skipping {video_id}: {e}")
+            return None # skipping video with no transcription
     
 def chunk_text(text: str, chunk_size: int = 500) -> list[str]:
     """Splitting transcript into overlapping text"""
