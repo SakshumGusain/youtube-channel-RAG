@@ -1,8 +1,10 @@
 from youtube_transcript_api import YouTubeTranscriptApi
+from youtube_transcript_api.proxies import WebshareProxyConfig
 from yt_dlp import YoutubeDL
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from typing import List
 from fastembed import TextEmbedding
+import os
 
 
 def get_channel_video_ids(channel_url: str) -> List[str]:
@@ -10,7 +12,7 @@ def get_channel_video_ids(channel_url: str) -> List[str]:
     ydl_opts = {
         'extract_flat': True,
         'quiet': True,
-        'playlistend': 25
+        'playlistend': 1
     }
     
     with YoutubeDL(ydl_opts) as ydl:
@@ -20,17 +22,17 @@ def get_channel_video_ids(channel_url: str) -> List[str]:
 def get_transcript(video_id: str) -> str:
     """Fetch transcript for a single video"""
     try:
-        ytt_api = YouTubeTranscriptApi()
-        transcript_list = ytt_api.list(video_id)
-        transcript = transcript_list.find_transcript(['en']).fetch()
+        ytt_api = YouTubeTranscriptApi(
+            proxy_config=WebshareProxyConfig(
+                proxy_username=os.getenv('PROXY_USERNAME'),
+                proxy_password=os.getenv('PROXY_PASSWORD')
+            )
+        )
+        transcript = ytt_api.fetch(video_id, languages=['en'])
         return " ".join([chunk.get('text') for chunk in transcript.to_raw_data()])
     except Exception as e:
-        try:
-            transcript = transcript_list.find_generated_transcript(['en']).fetch()
-            return " ".join([chunk.get('text') for chunk in transcript.to_raw_data()])
-        except Exception as e:
-            print(f"Skipping {video_id}: {e}")
-            return None # skipping video with no transcription
+        print(f"Skipping {video_id}: {e}")
+        return None # skipping video with no transcription
     
 def chunk_text(text: str, chunk_size: int = 500) -> list[str]:
     """Splitting transcript into overlapping text"""

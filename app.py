@@ -3,7 +3,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
 from fastapi import FastAPI, Query
-from retriever import query_channel
+from src.retriever import query_channel
 from fastapi.responses import JSONResponse
 
 app = FastAPI()
